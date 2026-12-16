@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+   <meta charset="UTF-8">
+   <title>Тело вращения трапеции</title>
+   <style>
+      html,
+      body {
+         margin: 0;
+         height: 100%;
+         overflow: hidden;
+         background: #1a1e2a;
+      }
+
+      #info {
+         position: absolute;
+         top: 12px;
+         left: 12px;
+         color: #dfe6f5;
+         font: 14px/1.5 system-ui, sans-serif;
+         background: rgba(0, 0, 0, .45);
+         padding: 10px 14px;
+         border-radius: 10px;
+      }
+
+      #info b {
+         color: #ff6b6b;
+      }
+   </style>
+</head>
+
+<body>
+   <div id="info">
+      <b>Тело вращения:</b> цилиндр (R=4, h=5) + конус (R=4, h=3)<br>
+      Объём: V = 80π + 16π = <b>96π см³</b><br>
+      Вращение — мышью, зум — колесом
+   </div>
+
+   <script type="importmap">
+{ "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+} }
+</script>
+
+   <script type="module">
+      import * as THREE from 'three';
+      import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x1a1e2a);
+
+      const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.1, 100);
+      camera.position.set(20, 12, 18);
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setSize(innerWidth, innerHeight);
+      renderer.setPixelRatio(devicePixelRatio);
+      document.body.appendChild(renderer.domElement);
+
+      const controls = new OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+
+      scene.add(new THREE.AmbientLight(0xffffff, 0.8));
+      const light = new THREE.DirectionalLight(0xffffff, 1.2);
+      light.position.set(15, 20, 15);
+      scene.add(light);
+
+      // --- Параметры из задачи ---
+      const R = 4;      // радиус: высота трапеции
+      const hCyl = 5;   // меньшее основание BC
+      const hCon = 3;   // AD − BC = 8 − 5
+      const axisEnd = hCyl + hCon; // AD = 8
+
+      // --- Цилиндр: поворачиваем геометрию, чтобы ось легла вдоль X ---
+      const cylGeo = new THREE.CylinderGeometry(R, R, hCyl, 48);
+      cylGeo.rotateZ(-Math.PI / 2);
+      const cylinder = new THREE.Mesh(cylGeo,
+         new THREE.MeshStandardMaterial({ color: 0x4d7cff, transparent: true, opacity: 0.9 }));
+      cylinder.position.x = hCyl / 2;
+      scene.add(cylinder);
+
+      // --- Конус: остриё смотрит в +X ---
+      const coneGeo = new THREE.ConeGeometry(R, hCon, 48);
+      coneGeo.rotateZ(-Math.PI / 2);
+      const cone = new THREE.Mesh(coneGeo,
+         new THREE.MeshStandardMaterial({ color: 0xff8b8b, transparent: true, opacity: 0.9 }));
+      cone.position.x = hCyl + hCon / 2;
+      scene.add(cone);
+
+      // --- Ось вращения AD ---
+      const axisGeo = new THREE.BufferGeometry().setFromPoints([
+         new THREE.Vector3(0, 0, 0),
+         new THREE.Vector3(axisEnd, 0, 0)
+      ]);
+      const axis = new THREE.Line(axisGeo,
+         new THREE.LineDashedMaterial({ color: 0xff6b6b, dashSize: 0.4, gapSize: 0.2 }));
+      axis.computeLineDistances();
+      scene.add(axis);
+
+      // --- Пунктирный радиус в середине цилиндра ---
+      const rGeo = new THREE.BufferGeometry().setFromPoints([
+         new THREE.Vector3(hCyl, 0, 0),
+         new THREE.Vector3(hCyl, R, 0)
+      ]);
+      const rLine = new THREE.Line(rGeo,
+         new THREE.LineDashedMaterial({ color: 0xdfe6f5, dashSize: 0.25, gapSize: 0.15 }));
+      rLine.computeLineDistances();
+      scene.add(rLine);
+
+      // --- Подписи: ширина canvas подгоняется под текст — ничего не обрезается ---
+      function makeLabel(text, color = '#ffffff', height = 0.9) {
+         const c = document.createElement('canvas');
+         let ctx = c.getContext('2d');
+         ctx.font = 'bold 48px system-ui, sans-serif';
+         const w = Math.ceil(ctx.measureText(text).width) + 30;
+         c.width = w; c.height = 64;
+         ctx = c.getContext('2d');          // после смены размера контекст сбросился
+         ctx.font = 'bold 48px system-ui, sans-serif';
+         ctx.fillStyle = color;
+         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+         ctx.fillText(text, w / 2, 34);
+         const tex = new THREE.CanvasTexture(c);
+         const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false }));
+         spr.scale.set(w / 64 * height, height, 1);
+         return spr;
+      }
+
+      const lblHcyl = makeLabel('h = 5 см', '#8fb3ff');
+      lblHcyl.position.set(hCyl / 2, 0, 0);
+
+      const lblHcon = makeLabel('h = 3 см', '#ffb0b0');
+      lblHcon.position.set(hCyl + hCon / 2, 0, 0);
+
+      const lblR = makeLabel('R = 4 см', '#dfe6f5', 0.7);
+      lblR.position.set(hCyl, R / 2, 0);
+
+      const lblAxis = makeLabel('AD = 8 см (ось вращения)', '#ff6b6b', 0.7);
+      lblAxis.position.set(axisEnd / 2, -1.3, 0);
+
+      /*
+      const lblA = makeLabel('A', '#dfe6f5', 0.7);
+      lblA.position.set(-0.6, -0.9, 0);
+      const lblD = makeLabel('D', '#dfe6f5', 0.7);
+      lblD.position.set(axisEnd + 0.6, -0.9, 0);
+      */
+
+      // scene.add(lblHcyl, lblHcon, lblR, lblAxis, lblA, lblD);
+      scene.add(lblHcyl, lblHcon, lblR, lblAxis);
+
+      // --- Фигура, которая вращается: трапеция ABCD (сечение) ---
+         // const zOff = R + 0.6; // выносим сечение чуть «перед» телом, чтобы его было видно
+         const zOff = 0; // выносим сечение чуть «перед» телом, чтобы его было видно
+         const T = {
+            A: new THREE.Vector3(0, 0, zOff),
+            B: new THREE.Vector3(0, R, zOff),
+            C: new THREE.Vector3(hCyl, R, zOff),
+            D: new THREE.Vector3(axisEnd, 0, zOff),
+         };
+
+         function solidLine(a, b, color) {
+            scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([a, b]),
+               new THREE.LineBasicMaterial({ color })));
+         }
+         function dashedLine(a, b, color) {
+            const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints([a, b]),
+               new THREE.LineDashedMaterial({ color, dashSize: 0.25, gapSize: 0.15 }));
+            l.computeLineDistances();
+            scene.add(l);
+         }
+
+         // контур трапеции (жёлтый)
+         solidLine(T.A, T.B, 0xffe066);
+         solidLine(T.B, T.C, 0xffe066);
+         solidLine(T.C, T.D, 0xffe066);
+         dashedLine(T.D, T.A, 0xffe066); // сторона AD лежит на оси вращения — пунктиром
+
+         // пунктирный достроенный прямоугольник: BC → E, из него получается цилиндр
+         const E = new THREE.Vector3(axisEnd, R, zOff);
+         dashedLine(T.C, E, 0x9fb3d9);
+
+         // маркеры вершин и подписи
+         const offsets = { A: [-0.5, -0.7, 0], B: [-0.5, 0.5, 0], C: [-0.5, 0.6, 0], D: [0.6, -0.7, 0] };
+         for (const [name, pos] of Object.entries(T)) {
+            const m = new THREE.Mesh(new THREE.SphereGeometry(0.12, 16, 16),
+               new THREE.MeshBasicMaterial({ color: 0xffe066 }));
+            m.position.copy(pos);
+            scene.add(m);
+            const lbl = makeLabel(name, '#ffe066', 0.6);
+            lbl.position.copy(pos).add(new THREE.Vector3(...offsets[name]));
+            scene.add(lbl);
+         }
+
+         // подписи сторон трапеции
+         const lblAB = makeLabel('AB = 4', '#ffe066', 0.6);
+         lblAB.position.set(-0.9, R / 2, zOff);
+         scene.add(lblAB);
+
+         const lblBC = makeLabel('BC = 5', '#ffe066', 0.6);
+         lblBC.position.set(hCyl / 2, R + 0.9, zOff);
+         scene.add(lblBC);
+
+         const lblCE = makeLabel('E', '#9fb3d9', 0.6);
+         lblCE.position.set(axisEnd + 0.6, R + 0.4, zOff);
+         scene.add(lblCE);
+
+
+      addEventListener('resize', () => {
+         camera.aspect = innerWidth / innerHeight;
+         camera.updateProjectionMatrix();
+         renderer.setSize(innerWidth, innerHeight);
+      });
+
+      (function animate() {
+         requestAnimationFrame(animate);
+         controls.update();
+         renderer.render(scene, camera);
+      })();
+   </script>
+</body>
+
+</html>
