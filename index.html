@@ -34,7 +34,10 @@
    <div id="info">
       <b>Тело вращения:</b> цилиндр (R=4, h=5) + конус (R=4, h=3)<br>
       Объём: V = 80π + 16π = <b>96π см³</b><br>
-      Вращение — мышью, зум — колесом
+      Вращение — левой кнопкой мыши,<br>
+      Перемещение - правой кнопкой мыши,<br>
+      Приблизить — колесом,<br>
+      Запуск/остановка вращения - пробел
    </div>
 
    <script type="importmap">
@@ -77,7 +80,7 @@
       const cylGeo = new THREE.CylinderGeometry(R, R, hCyl, 48);
       cylGeo.rotateZ(-Math.PI / 2);
       const cylinder = new THREE.Mesh(cylGeo,
-         new THREE.MeshStandardMaterial({ color: 0x4d7cff, transparent: true, opacity: 0.9 }));
+         new THREE.MeshStandardMaterial({ color: 0x4d7cff, transparent: true, opacity: 0.50 }));
       cylinder.position.x = hCyl / 2;
       scene.add(cylinder);
 
@@ -85,7 +88,7 @@
       const coneGeo = new THREE.ConeGeometry(R, hCon, 48);
       coneGeo.rotateZ(-Math.PI / 2);
       const cone = new THREE.Mesh(coneGeo,
-         new THREE.MeshStandardMaterial({ color: 0xff8b8b, transparent: true, opacity: 0.9 }));
+         new THREE.MeshStandardMaterial({ color: 0xff8b8b, transparent: true, opacity: 0.50 }));
       cone.position.x = hCyl + hCon / 2;
       scene.add(cone);
 
@@ -149,9 +152,11 @@
       // scene.add(lblHcyl, lblHcon, lblR, lblAxis, lblA, lblD);
       scene.add(lblHcyl, lblHcon, lblR, lblAxis);
 
-      // --- Фигура, которая вращается: трапеция ABCD (сечение) ---
-         // const zOff = R + 0.6; // выносим сечение чуть «перед» телом, чтобы его было видно
-         const zOff = 0; // выносим сечение чуть «перед» телом, чтобы его было видно
+      // --- Фигура, которая вращается: трапеция ABCD (вращающаяся группа) ---
+         const zOff = 0;
+         const trapGroup = new THREE.Group();
+         scene.add(trapGroup);
+
          const T = {
             A: new THREE.Vector3(0, 0, zOff),
             B: new THREE.Vector3(0, R, zOff),
@@ -160,14 +165,14 @@
          };
 
          function solidLine(a, b, color) {
-            scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([a, b]),
+            trapGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([a, b]),
                new THREE.LineBasicMaterial({ color })));
          }
          function dashedLine(a, b, color) {
             const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints([a, b]),
                new THREE.LineDashedMaterial({ color, dashSize: 0.25, gapSize: 0.15 }));
             l.computeLineDistances();
-            scene.add(l);
+            trapGroup.add(l);
          }
 
          // контур трапеции (жёлтый)
@@ -176,34 +181,44 @@
          solidLine(T.C, T.D, 0xffe066);
          dashedLine(T.D, T.A, 0xffe066); // сторона AD лежит на оси вращения — пунктиром
 
-         // пунктирный достроенный прямоугольник: BC → E, из него получается цилиндр
+         // пунктирный достроенный прямоугольник: BC → E
          const E = new THREE.Vector3(axisEnd, R, zOff);
          dashedLine(T.C, E, 0x9fb3d9);
 
-         // маркеры вершин и подписи
+         // маркеры вершин и подписи (спрайты всегда смотрят на камеру, так что читаются в любом положении)
          const offsets = { A: [-0.5, -0.7, 0], B: [-0.5, 0.5, 0], C: [-0.5, 0.6, 0], D: [0.6, -0.7, 0] };
          for (const [name, pos] of Object.entries(T)) {
             const m = new THREE.Mesh(new THREE.SphereGeometry(0.12, 16, 16),
                new THREE.MeshBasicMaterial({ color: 0xffe066 }));
             m.position.copy(pos);
-            scene.add(m);
+            trapGroup.add(m);
             const lbl = makeLabel(name, '#ffe066', 0.6);
             lbl.position.copy(pos).add(new THREE.Vector3(...offsets[name]));
-            scene.add(lbl);
+            trapGroup.add(lbl);
          }
 
          // подписи сторон трапеции
          const lblAB = makeLabel('AB = 4', '#ffe066', 0.6);
          lblAB.position.set(-0.9, R / 2, zOff);
-         scene.add(lblAB);
+         trapGroup.add(lblAB);
 
          const lblBC = makeLabel('BC = 5', '#ffe066', 0.6);
          lblBC.position.set(hCyl / 2, R + 0.9, zOff);
-         scene.add(lblBC);
+         trapGroup.add(lblBC);
 
          const lblCE = makeLabel('E', '#9fb3d9', 0.6);
          lblCE.position.set(axisEnd + 0.6, R + 0.4, zOff);
-         scene.add(lblCE);
+         trapGroup.add(lblCE);
+
+         // --- Управление анимацией ---
+         const SPIN_SPEED = 0.8;   // радиан в секунду — покрути под себя
+         let spin = true;          // пауза по пробелу
+         const clock = new THREE.Clock();
+
+         addEventListener('keydown', (e) => {
+            if (e.code === 'Space') { spin = !spin; e.preventDefault(); }
+         });
+
 
 
       addEventListener('resize', () => {
@@ -213,10 +228,12 @@
       });
 
       (function animate() {
-         requestAnimationFrame(animate);
-         controls.update();
-         renderer.render(scene, camera);
-      })();
+            requestAnimationFrame(animate);
+            controls.update();
+            if (spin) trapGroup.rotation.x = clock.getElapsedTime() * SPIN_SPEED;
+            renderer.render(scene, camera);
+         })();
+
    </script>
 </body>
 
